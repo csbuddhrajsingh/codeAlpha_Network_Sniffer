@@ -1,0 +1,139 @@
+{% extends "index.html" %}
+{% block title %}Live Capture – {{ app_name }}{% endblock %}
+{% block page_title %}Live Packet Capture{% endblock %}
+
+{% block content %}
+<div id="ns-capture-page">
+    {% if not status.has_capture_privileges %}
+    <div class="ns-notice ns-notice-warn mb-3 d-flex align-items-start gap-2">
+        <i class="bi bi-exclamation-triangle-fill mt-1"></i>
+        <div>
+            <strong>Capture Privileges Notice:</strong> {{ status.privilege_note }}
+            <div class="small mt-1">
+                Tip: Grant non-root capture on Linux/Parrot OS with
+                <code class="text-warning">sudo setcap cap_net_raw,cap_net_admin=eip $(which python3)</code>
+                or click <strong>Load Sample PCAP</strong> below to explore safely offline.
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <div id="capture-error-box" class="ns-notice ns-notice-danger mb-3 d-none"></div>
+
+    <!-- Capture Controls -->
+    <div class="ns-card mb-4">
+        <div class="ns-card-header">
+            <h3 class="ns-card-title"><i class="bi bi-sliders text-info"></i>Capture Controls</h3>
+            <span id="cap-state" class="badge bg-secondary-subtle text-secondary border border-secondary-subtle px-2 py-1">
+                {% if status.running %}Capturing on {{ status.interface }}{% else %}Stopped{% endif %}
+            </span>
+        </div>
+
+        <div class="row g-3 align-items-end">
+            <div class="col-12 col-md-4">
+                <label class="form-label small text-secondary" for="iface-select">Network Interface</label>
+                <div class="input-group">
+                    <select id="iface-select" class="form-select">
+                        {% for iface in interfaces %}
+                        <option value="{{ iface.name }}">{{ iface.label }} [{{ iface.state }}]</option>
+                        {% endfor %}
+                    </select>
+                    <button id="btn-refresh-ifaces" class="btn btn-outline-secondary" type="button" title="Refresh interfaces">
+                        <i class="bi bi-arrow-clockwise"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="col-12 col-md-4">
+                <label class="form-label small text-secondary" for="bpf-filter">Optional BPF Filter (e.g. <code>tcp port 80</code> or <code>icmp</code>)</label>
+                <input id="bpf-filter" type="text" class="form-control" value="{{ default_bpf }}" placeholder="Leave empty for all traffic">
+            </div>
+
+            <div class="col-12 col-md-4 d-flex flex-wrap gap-2">
+                <button id="btn-start-capture" type="button" class="btn btn-success fw-semibold flex-grow-1" {% if status.running %}disabled{% endif %}>
+                    <i class="bi bi-play-fill me-1"></i>Start Capture
+                </button>
+                <button id="btn-stop-capture" type="button" class="btn btn-danger fw-semibold flex-grow-1" {% if not status.running %}disabled{% endif %}>
+                    <i class="bi bi-stop-fill me-1"></i>Stop Capture
+                </button>
+            </div>
+        </div>
+
+        <hr class="border-secondary my-3 opacity-25">
+
+        <div class="row g-3 align-items-center">
+            <div class="col-6 col-md-2">
+                <div class="small text-secondary">Session Packets</div>
+                <div class="fs-5 fw-bold font-monospace text-info" id="cap-packet-count">{{ status.session_packets }}</div>
+            </div>
+            <div class="col-6 col-md-2">
+                <div class="small text-secondary">Capture Rate</div>
+                <div class="fs-5 fw-bold font-monospace text-success" id="cap-pps">{{ status.packets_per_sec }} pkt/s</div>
+            </div>
+            <div class="col-6 col-md-2">
+                <div class="small text-secondary">Stored in DB</div>
+                <div class="fs-5 fw-bold font-monospace text-light" id="cap-stored-count">{{ status.total_stored }}</div>
+            </div>
+
+            <div class="col-12 col-md-6 d-flex flex-wrap justify-content-md-end gap-2">
+                {% if sample_available %}
+                <button id="btn-load-sample" type="button" class="btn btn-sm btn-outline-info">
+                    <i class="bi bi-file-earmark-play me-1"></i>Load Sample PCAP
+                </button>
+                {% endif %}
+                <form id="pcap-upload-form" class="d-flex gap-2 align-items-center">
+                    <input type="file" id="pcap-file-input" accept=".pcap,.pcapng,.cap" class="form-control form-control-sm" style="max-width:210px;">
+                    <button type="submit" class="btn btn-sm btn-outline-light">
+                        <i class="bi bi-upload me-1"></i>Import
+                    </button>
+                </form>
+                <button id="btn-clear-packets" type="button" class="btn btn-sm btn-outline-danger">
+                    <i class="bi bi-trash3 me-1"></i>Clear
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Real-time Packet Stream -->
+    <div class="ns-card">
+        <div class="ns-card-header flex-wrap">
+            <h3 class="ns-card-title"><i class="bi bi-list-ul text-info"></i>Captured Packets Stream <span class="small text-secondary fw-normal">(click any row to inspect)</span></h3>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <button type="button" class="ns-chip active" data-proto-chip="">All</button>
+                <button type="button" class="ns-chip" data-proto-chip="TCP">TCP</button>
+                <button type="button" class="ns-chip" data-proto-chip="UDP">UDP</button>
+                <button type="button" class="ns-chip" data-proto-chip="ICMP">ICMP</button>
+                <button type="button" class="ns-chip" data-proto-chip="DNS">DNS</button>
+                <button type="button" class="ns-chip" data-proto-chip="HTTP">HTTP</button>
+                <button type="button" class="ns-chip" data-proto-chip="TLS">TLS</button>
+                <input id="live-search" type="search" class="form-control form-control-sm" placeholder="Quick search IP, port, query..." style="width:220px;">
+            </div>
+        </div>
+
+        <div class="ns-table-wrap">
+            <table class="ns-table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Time</th>
+                        <th>Source IP</th>
+                        <th>S.Port</th>
+                        <th>Dest IP</th>
+                        <th>D.Port</th>
+                        <th>Protocol</th>
+                        <th>Length</th>
+                        <th>Summary / Flags</th>
+                    </tr>
+                </thead>
+                <tbody id="live-packets-body">
+                    <tr><td colspan="9" class="text-center text-secondary py-4">Loading packets...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/capture.js') }}"></script>
+{% endblock %}

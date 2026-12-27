@@ -1,0 +1,121 @@
+{% extends "index.html" %}
+{% block title %}Settings – {{ app_name }}{% endblock %}
+{% block page_title %}Settings &amp; Security{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+    <div class="col-12 col-lg-7">
+        <div class="ns-card mb-3">
+            <div class="ns-card-header">
+                <h3 class="ns-card-title"><i class="bi bi-sliders text-info"></i>Runtime Capture &amp; Storage Limits</h3>
+            </div>
+            <form id="settings-form" class="row g-3">
+                <div class="col-12 col-md-6">
+                    <label class="form-label small text-secondary" for="s-max-db">Max Stored Packets (SQLite)</label>
+                    <input id="s-max-db" type="number" min="100" max="200000" class="form-control" value="{{ settings.max_db_packets }}">
+                </div>
+                <div class="col-12 col-md-6">
+                    <label class="form-label small text-secondary" for="s-max-payload">Max Payload Display Bytes</label>
+                    <input id="s-max-payload" type="number" min="64" max="4096" class="form-control" value="{{ settings.max_payload_bytes }}">
+                </div>
+                <div class="col-12">
+                    <label class="form-label small text-secondary" for="s-default-bpf">Default BPF Filter</label>
+                    <input id="s-default-bpf" type="text" class="form-control" value="{{ settings.default_bpf_filter }}" placeholder="e.g. tcp or udp or icmp">
+                </div>
+                <div class="col-12">
+                    <button type="submit" class="btn btn-info text-dark fw-semibold">
+                        <i class="bi bi-check2-circle me-1"></i>Save Settings
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <div class="ns-card">
+            <div class="ns-card-header">
+                <h3 class="ns-card-title"><i class="bi bi-database text-warning"></i>Database Maintenance</h3>
+            </div>
+            <p class="small text-secondary mb-3">
+                Current database: <code class="text-info">{{ db_path }}</code><br>
+                Total stored packets: <strong>{{ status.total_stored }}</strong> | Buffered raw frames: <strong>{{ status.pcap_buffer_count }}</strong>
+            </p>
+            <button type="button" id="btn-settings-clear" class="btn btn-outline-danger btn-sm">
+                <i class="bi bi-trash3 me-1"></i>Clear All Captured Packets
+            </button>
+        </div>
+    </div>
+
+    <div class="col-12 col-lg-5">
+        <div class="ns-card h-100">
+            <div class="ns-card-header">
+                <h3 class="ns-card-title"><i class="bi bi-shield-check text-success"></i>Security Posture</h3>
+            </div>
+            <ul class="list-unstyled small mb-0">
+                <li class="d-flex justify-content-between py-2 border-bottom border-secondary border-opacity-25">
+                    <span class="text-secondary">Bound Host</span>
+                    <span class="mono text-light">{{ host }}:{{ port }}</span>
+                </li>
+                <li class="d-flex justify-content-between py-2 border-bottom border-secondary border-opacity-25">
+                    <span class="text-secondary">Login Auth Required</span>
+                    <span class="badge {% if auth_required %}bg-success-subtle text-success{% else %}bg-secondary-subtle text-secondary{% endif %}">
+                        {% if auth_required %}Enabled{% else %}Loopback Only{% endif %}
+                    </span>
+                </li>
+                <li class="d-flex justify-content-between py-2 border-bottom border-secondary border-opacity-25">
+                    <span class="text-secondary">CSRF Protection</span>
+                    <span class="badge bg-success-subtle text-success">Active</span>
+                </li>
+                <li class="d-flex justify-content-between py-2 border-bottom border-secondary border-opacity-25">
+                    <span class="text-secondary">Sensitive Data Redaction</span>
+                    <span class="badge bg-success-subtle text-success">Active</span>
+                </li>
+                <li class="d-flex justify-content-between py-2 border-bottom border-secondary border-opacity-25">
+                    <span class="text-secondary">TLS Payload Decryption</span>
+                    <span class="badge bg-secondary-subtle text-secondary">Disabled (Metadata Only)</span>
+                </li>
+                <li class="d-flex justify-content-between py-2">
+                    <span class="text-secondary">Real-Time Transport</span>
+                    <span class="badge {% if socketio_available %}bg-info-subtle text-info{% else %}bg-warning-subtle text-warning{% endif %}">
+                        {% if socketio_available %}Flask-SocketIO{% else %}HTTP Polling{% endif %}
+                    </span>
+                </li>
+            </ul>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    const form = document.getElementById("settings-form");
+    form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        try {
+            await NetScope.apiFetch("/api/settings", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    max_db_packets: Number(document.getElementById("s-max-db").value),
+                    max_payload_bytes: Number(document.getElementById("s-max-payload").value),
+                    default_bpf_filter: document.getElementById("s-default-bpf").value.trim(),
+                }),
+            });
+            NetScope.showToast("Settings saved.", "success");
+        } catch (err) {
+            NetScope.showToast(err.message, "danger");
+        }
+    });
+
+    document.getElementById("btn-settings-clear").addEventListener("click", async () => {
+        if (!confirm("Delete all stored packets from SQLite?")) return;
+        try {
+            const res = await NetScope.apiFetch("/api/packets", { method: "DELETE" });
+            NetScope.showToast(`Removed ${res.deleted} packets.`, "info");
+            setTimeout(() => window.location.reload(), 600);
+        } catch (err) {
+            NetScope.showToast(err.message, "danger");
+        }
+    });
+});
+</script>
+{% endblock %}

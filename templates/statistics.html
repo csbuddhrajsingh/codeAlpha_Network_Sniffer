@@ -1,0 +1,75 @@
+{% extends "index.html" %}
+{% block title %}Protocol Statistics – {{ app_name }}{% endblock %}
+{% block page_title %}Protocol Statistics{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+    <div class="col-12 col-lg-5">
+        <div class="ns-card h-100">
+            <div class="ns-card-header">
+                <h3 class="ns-card-title"><i class="bi bi-pie-chart text-info"></i>Share by Protocol</h3>
+            </div>
+            <div class="ns-chart-wrap-lg">
+                <canvas id="stats-doughnut"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-lg-7">
+        <div class="ns-card h-100">
+            <div class="ns-card-header">
+                <h3 class="ns-card-title"><i class="bi bi-bar-chart text-info"></i>Packet Volume per Protocol</h3>
+            </div>
+            <div class="ns-chart-wrap-lg">
+                <canvas id="stats-bar"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="ns-card">
+    <div class="ns-card-header">
+        <h3 class="ns-card-title"><i class="bi bi-list-check text-info"></i>Detailed Protocol Breakdown</h3>
+        <span class="small text-secondary">Total: {{ stats.total_packets }} packets</span>
+    </div>
+    <div class="table-responsive">
+        <table class="ns-table">
+            <thead>
+                <tr>
+                    <th>Protocol</th>
+                    <th class="text-end">Packet Count</th>
+                    <th class="text-end">Percentage</th>
+                    <th style="width:45%;">Distribution</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% set total = stats.total_packets if stats.total_packets > 0 else 1 %}
+                {% for proto, count in stats.protocol_distribution | dictsort(by='value', reverse=true) %}
+                {% set pct = (count / total * 100) | round(1) %}
+                <tr onclick="window.location='/analyzer'">
+                    <td><span class="ns-proto ns-proto-{{ proto }}">{{ proto }}</span></td>
+                    <td class="text-end mono">{{ count }}</td>
+                    <td class="text-end mono">{{ pct }}%</td>
+                    <td>
+                        <div class="progress" style="height:8px;background:#1e293b;">
+                            <div class="progress-bar" style="width:{{ pct }}%;background:{{ protocol_colors.get(proto, '#38bdf8') }};"></div>
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="4" class="text-center text-secondary py-4">No protocol statistics available yet. Load the sample PCAP or start live capture.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    const dist = {{ stats.protocol_distribution | tojson }};
+    NetScopeCharts.createProtocolDoughnut("stats-doughnut", dist);
+    NetScopeCharts.createProtocolBar("stats-bar", dist);
+});
+</script>
+{% endblock %}

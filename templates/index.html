@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token }}">
+    <title>{% block title %}{{ app_name }} – Network Packet Analyzer{% endblock %}</title>
+
+    <!-- Bootstrap 5 & Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <!-- Custom Cybersecurity Theme -->
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+<body>
+<div class="ns-wrapper">
+    <!-- Sidebar Navigation -->
+    <aside class="ns-sidebar">
+        <div class="ns-brand">
+            <div class="ns-brand-icon"><i class="bi bi-radar"></i></div>
+            <div>
+                <div class="ns-brand-title">{{ app_name }}</div>
+                <div class="ns-brand-sub">Packet Analyzer v{{ app_version }}</div>
+            </div>
+        </div>
+
+        <nav class="ns-nav">
+            <div class="ns-nav-label">Monitoring</div>
+            <a href="{{ url_for('dashboard') }}" class="ns-nav-link {% if active_page == 'dashboard' %}active{% endif %}">
+                <i class="bi bi-speedometer2"></i><span>Dashboard</span>
+            </a>
+            <a href="{{ url_for('capture') }}" class="ns-nav-link {% if active_page == 'capture' %}active{% endif %}">
+                <i class="bi bi-broadcast-pin"></i><span>Live Capture</span>
+            </a>
+            <a href="{{ url_for('analyzer') }}" class="ns-nav-link {% if active_page == 'analyzer' %}active{% endif %}">
+                <i class="bi bi-search"></i><span>Packet Analyzer</span>
+            </a>
+
+            <div class="ns-nav-label">Analytics</div>
+            <a href="{{ url_for('statistics_page') }}" class="ns-nav-link {% if active_page == 'statistics' %}active{% endif %}">
+                <i class="bi bi-pie-chart"></i><span>Protocol Statistics</span>
+            </a>
+            <a href="{{ url_for('ip_analysis_page') }}" class="ns-nav-link {% if active_page == 'ip_analysis' %}active{% endif %}">
+                <i class="bi bi-diagram-3"></i><span>IP Analysis</span>
+            </a>
+            <a href="{{ url_for('export_page') }}" class="ns-nav-link {% if active_page == 'export' %}active{% endif %}">
+                <i class="bi bi-download"></i><span>Export Reports</span>
+            </a>
+
+            <div class="ns-nav-label">Education &amp; System</div>
+            <a href="{{ url_for('learning') }}" class="ns-nav-link {% if active_page == 'learning' %}active{% endif %}">
+                <i class="bi bi-mortarboard"></i><span>Learn Networking</span>
+            </a>
+            <a href="{{ url_for('settings_page') }}" class="ns-nav-link {% if active_page == 'settings' %}active{% endif %}">
+                <i class="bi bi-gear"></i><span>Settings</span>
+            </a>
+
+            {% if auth_required %}
+            <div class="ns-nav-label">Session</div>
+            <a href="{{ url_for('logout') }}" class="ns-nav-link text-danger">
+                <i class="bi bi-box-arrow-right"></i><span>Sign Out</span>
+            </a>
+            {% endif %}
+        </nav>
+
+        <div class="ns-sidebar-footer">
+            <div class="d-flex align-items-center gap-2 text-warning mb-1">
+                <i class="bi bi-shield-exclamation"></i>
+                <span class="fw-semibold">Authorized Use Only</span>
+            </div>
+            <div>Monitor only networks and hosts you own or have explicit permission to inspect.</div>
+        </div>
+    </aside>
+
+    <!-- Main Content Shell -->
+    <div class="ns-main">
+        <header class="ns-topbar">
+            <div class="d-flex align-items-center gap-3">
+                <button class="ns-sidebar-toggle" id="ns-sidebar-toggle" type="button" aria-label="Toggle Menu">
+                    <i class="bi bi-list fs-5"></i>
+                </button>
+                <h1 class="h6 mb-0 text-light fw-semibold">{% block page_title %}Dashboard{% endblock %}</h1>
+            </div>
+
+            <div class="d-flex align-items-center gap-3">
+                {% if not socketio_available %}
+                <span class="badge bg-warning-subtle text-warning border border-warning-subtle d-none d-md-inline">
+                    Polling Mode
+                </span>
+                {% endif %}
+                <span class="ns-status-pill" id="ns-global-status">
+                    <span class="ns-status-dot"></span>
+                    <span id="ns-global-status-text">IDLE</span>
+                </span>
+            </div>
+        </header>
+
+        <main class="ns-content">
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+</div>
+
+<!-- Toast Notification Stack -->
+<div id="ns-toast-container" class="position-fixed bottom-0 end-0 p-3" style="z-index: 1080; max-width: 380px;"></div>
+
+<!-- Core Scripts -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+{% if socketio_available %}
+<script src="https://cdn.jsdelivr.net/npm/socket.io@4.7.5/client-dist/socket.io.min.js"></script>
+{% endif %}
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

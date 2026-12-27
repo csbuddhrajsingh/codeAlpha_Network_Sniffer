@@ -1,0 +1,103 @@
+{% extends "index.html" %}
+{% block title %}Export Reports – {{ app_name }}{% endblock %}
+{% block page_title %}Export Packet Reports{% endblock %}
+
+{% block content %}
+<div class="ns-notice mb-4 d-flex align-items-start gap-2">
+    <i class="bi bi-shield-lock mt-1"></i>
+    <div>
+        <strong>Privacy &amp; Safety Notice:</strong> Exported CSV and JSON files automatically redact known sensitive HTTP headers and credentials.
+        PCAP exports contain raw frames from authorized captures currently in memory ({{ status.pcap_buffer_count }} buffered packets).
+        Store exported files securely.
+    </div>
+</div>
+
+<!-- Optional Export Filter -->
+<div class="ns-card mb-4">
+    <div class="ns-card-header">
+        <h3 class="ns-card-title"><i class="bi bi-funnel text-info"></i>Optional Filter for CSV / JSON Exports</h3>
+    </div>
+    <div class="row g-2">
+        <div class="col-12 col-md-4">
+            <label class="form-label small text-secondary mb-1">Protocol</label>
+            <select id="exp-proto" class="form-select form-select-sm">
+                <option value="">All Protocols</option>
+                {% for p in protocols %}
+                <option value="{{ p }}">{{ p }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-12 col-md-4">
+            <label class="form-label small text-secondary mb-1">Source IP</label>
+            <input id="exp-src" type="text" class="form-control form-control-sm" placeholder="Optional IPv4/IPv6">
+        </div>
+        <div class="col-12 col-md-4">
+            <label class="form-label small text-secondary mb-1">Destination IP</label>
+            <input id="exp-dst" type="text" class="form-control form-control-sm" placeholder="Optional IPv4/IPv6">
+        </div>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-12 col-md-4">
+        <div class="ns-card h-100 d-flex flex-column justify-content-between">
+            <div>
+                <div class="fs-2 text-success mb-2"><i class="bi bi-filetype-csv"></i></div>
+                <h3 class="h6 text-light">Export Metadata as CSV</h3>
+                <p class="small text-secondary">
+                    Downloads spreadsheet-safe packet metadata (IPs, ports, protocol, size, TTL, flags, DNS queries) with formula-injection protection.
+                </p>
+            </div>
+            <button type="button" class="btn btn-outline-success w-100" onclick="triggerExport('/api/export/csv')">
+                <i class="bi bi-download me-1"></i>Download CSV
+            </button>
+        </div>
+    </div>
+
+    <div class="col-12 col-md-4">
+        <div class="ns-card h-100 d-flex flex-column justify-content-between">
+            <div>
+                <div class="fs-2 text-info mb-2"><i class="bi bi-filetype-json"></i></div>
+                <h3 class="h6 text-light">Export Full Details as JSON</h3>
+                <p class="small text-secondary">
+                    Downloads structured packet metadata plus decoded Ethernet, IP, TCP/UDP, DNS, redacted HTTP, and TLS record headers.
+                </p>
+            </div>
+            <button type="button" class="btn btn-outline-info w-100" onclick="triggerExport('/api/export/json')">
+                <i class="bi bi-download me-1"></i>Download JSON
+            </button>
+        </div>
+    </div>
+
+    <div class="col-12 col-md-4">
+        <div class="ns-card h-100 d-flex flex-column justify-content-between">
+            <div>
+                <div class="fs-2 text-warning mb-2"><i class="bi bi-hdd-stack"></i></div>
+                <h3 class="h6 text-light">Save Authorized PCAP File</h3>
+                <p class="small text-secondary">
+                    Exports up to {{ status.pcap_buffer_count }} buffered raw packets in standard libpcap (<code>.pcap</code>) format compatible with Wireshark &amp; tcpdump.
+                </p>
+            </div>
+            <a href="/api/export/pcap" class="btn btn-outline-warning w-100 {% if status.pcap_buffer_count == 0 %}disabled{% endif %}">
+                <i class="bi bi-download me-1"></i>Download PCAP
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function triggerExport(baseUrl) {
+    const params = new URLSearchParams();
+    const proto = document.getElementById("exp-proto").value.trim();
+    const src = document.getElementById("exp-src").value.trim();
+    const dst = document.getElementById("exp-dst").value.trim();
+    if (proto) params.set("protocol", proto);
+    if (src) params.set("src_ip", src);
+    if (dst) params.set("dst_ip", dst);
+    const qs = params.toString();
+    window.location = qs ? `${baseUrl}?${qs}` : baseUrl;
+}
+</script>
+{% endblock %}

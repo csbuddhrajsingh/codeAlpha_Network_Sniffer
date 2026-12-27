@@ -1,0 +1,90 @@
+{% extends "index.html" %}
+{% block title %}IP Analysis – {{ app_name }}{% endblock %}
+{% block page_title %}IP Address &amp; Conversation Analysis{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+    <div class="col-12 col-lg-6">
+        <div class="ns-card h-100">
+            <div class="ns-card-header">
+                <h3 class="ns-card-title"><i class="bi bi-arrow-up-right-circle text-info"></i>Top Source Hosts</h3>
+            </div>
+            <div class="ns-table-wrap">
+                <table class="ns-table">
+                    <thead><tr><th>Source IP</th><th class="text-end">Packets</th><th class="text-end">Bytes</th></tr></thead>
+                    <tbody>
+                        {% for row in analysis.sources %}
+                        <tr>
+                            <td class="mono text-info">{{ row.ip }}</td>
+                            <td class="text-end mono">{{ row.count }}</td>
+                            <td class="text-end mono text-secondary">{{ row.bytes }} B</td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="3" class="text-center text-secondary py-4">No source hosts captured yet.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-lg-6">
+        <div class="ns-card h-100">
+            <div class="ns-card-header">
+                <h3 class="ns-card-title"><i class="bi bi-arrow-down-left-circle text-success"></i>Top Destination Hosts</h3>
+            </div>
+            <div class="ns-table-wrap">
+                <table class="ns-table">
+                    <thead><tr><th>Destination IP</th><th class="text-end">Packets</th><th class="text-end">Bytes</th></tr></thead>
+                    <tbody>
+                        {% for row in analysis.destinations %}
+                        <tr>
+                            <td class="mono text-success">{{ row.ip }}</td>
+                            <td class="text-end mono">{{ row.count }}</td>
+                            <td class="text-end mono text-secondary">{{ row.bytes }} B</td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="3" class="text-center text-secondary py-4">No destination hosts captured yet.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="ns-card">
+    <div class="ns-card-header">
+        <h3 class="ns-card-title"><i class="bi bi-diagram-3 text-info"></i>Active IP Conversations</h3>
+        <span class="small text-secondary">Top source &rarr; destination flows</span>
+    </div>
+    <div class="ns-table-wrap">
+        <table class="ns-table">
+            <thead>
+                <tr>
+                    <th>Source IP</th>
+                    <th></th>
+                    <th>Destination IP</th>
+                    <th>Protocol</th>
+                    <th class="text-end">Packets</th>
+                    <th class="text-end">Total Bytes</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for conv in analysis.conversations %}
+                <tr>
+                    <td class="mono text-info">{{ conv.src_ip }}</td>
+                    <td class="text-center text-secondary">&rarr;</td>
+                    <td class="mono text-success">{{ conv.dst_ip }}</td>
+                    <td><span class="ns-proto ns-proto-{{ conv.protocol }}">{{ conv.protocol }}</span></td>
+                    <td class="text-end mono">{{ conv.count }}</td>
+                    <td class="text-end mono text-secondary">{{ conv.bytes }} B</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="text-center text-secondary py-4">No conversations recorded yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,250 @@
+{% extends "index.html" %}
+{% block title %}Packet #{{ packet.id }} Details – {{ app_name }}{% endblock %}
+{% block page_title %}Packet Inspector — #{{ packet.id }}{% endblock %}
+
+{% block content %}
+{% set details = packet.details or {} %}
+{% set layers = details.layers or {} %}
+{% set payload = details.payload or {} %}
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div class="d-flex align-items-center gap-2">
+        <a href="{{ url_for('analyzer') }}" class="btn btn-sm btn-outline-secondary">
+            <i class="bi bi-arrow-left me-1"></i>Back to Analyzer
+        </a>
+        <span class="ns-proto ns-proto-{{ packet.protocol }}">{{ packet.protocol }}</span>
+        <span class="text-secondary small font-monospace">{{ packet.length }} bytes • {{ packet.interface }}</span>
+    </div>
+    <span class="text-secondary small font-monospace">{{ packet.timestamp }}</span>
+</div>
+
+<!-- Overview Banner -->
+<div class="ns-card mb-3">
+    <div class="ns-kv-grid">
+        <div>
+            <div class="ns-kv-key">Packet ID</div>
+            <div class="ns-kv-val">#{{ packet.id }}</div>
+        </div>
+        <div>
+            <div class="ns-kv-key">Source</div>
+            <div class="ns-kv-val text-info">{{ packet.src_ip }}{% if packet.src_port is not none %}:{{ packet.src_port }}{% endif %}</div>
+        </div>
+        <div>
+            <div class="ns-kv-key">Destination</div>
+            <div class="ns-kv-val text-success">{{ packet.dst_ip }}{% if packet.dst_port is not none %}:{{ packet.dst_port }}{% endif %}</div>
+        </div>
+        <div>
+            <div class="ns-kv-key">Protocol</div>
+            <div class="ns-kv-val">{{ packet.protocol }}</div>
+        </div>
+        <div>
+            <div class="ns-kv-key">TTL / Hop Limit</div>
+            <div class="ns-kv-val">{{ packet.ttl if packet.ttl is not none else "N/A" }}</div>
+        </div>
+        <div>
+            <div class="ns-kv-key">Summary</div>
+            <div class="ns-kv-val">{{ packet.summary }}</div>
+        </div>
+    </div>
+</div>
+
+<!-- Security / Encryption Notice -->
+{% if payload.encrypted %}
+<div class="ns-notice ns-notice-warn mb-3 d-flex align-items-start gap-2">
+    <i class="bi bi-lock-fill mt-1"></i>
+    <div>
+        <strong>Encrypted HTTPS/TLS Traffic:</strong> NetScope never decrypts encrypted application payloads automatically.
+        Only unencrypted TLS record/handshake metadata (such as record version, content type, and ClientHello SNI when present) is shown.
+    </div>
+</div>
+{% elif payload.redacted %}
+<div class="ns-notice mb-3 d-flex align-items-start gap-2">
+    <i class="bi bi-shield-check mt-1"></i>
+    <div>
+        <strong>Sensitive Data Redacted:</strong> Potentially sensitive headers, tokens, or credentials were automatically masked before display and storage.
+    </div>
+</div>
+{% endif %}
+
+<!-- Layer-by-Layer Packet Structure -->
+<div class="ns-card mb-3">
+    <div class="ns-card-header">
+        <h3 class="ns-card-title"><i class="bi bi-stack text-info"></i>Complete Packet Structure</h3>
+    </div>
+
+    {% if layers.ethernet %}
+    <div class="ns-layer-card" style="--layer-color:#94a3b8;">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="fw-semibold text-light"><i class="bi bi-ethernet me-2"></i>Layer 2 — Ethernet II Header</span>
+            <span class="badge bg-dark border border-secondary">Data Link</span>
+        </div>
+        <div class="ns-kv-grid">
+            <div><div class="ns-kv-key">Source MAC</div><div class="ns-kv-val">{{ layers.ethernet.src_mac }}</div></div>
+            <div><div class="ns-kv-key">Destination MAC</div><div class="ns-kv-val">{{ layers.ethernet.dst_mac }}</div></div>
+            <div><div class="ns-kv-key">EtherType</div><div class="ns-kv-val">{{ layers.ethernet.ethertype }}</div></div>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if layers.network %}
+    <div class="ns-layer-card" style="--layer-color:#60a5fa;">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="fw-semibold text-light"><i class="bi bi-globe me-2"></i>Layer 3 — {{ layers.network.type }} Header</span>
+            <span class="badge bg-dark border border-secondary">Network</span>
+        </div>
+        <div class="ns-kv-grid">
+            {% for key, val in layers.network.items() %}
+            {% if key != 'type' %}
+            <div>
+                <div class="ns-kv-key">{{ key | replace('_', ' ') }}</div>
+                <div class="ns-kv-val">{{ val }}</div>
+            </div>
+            {% endif %}
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    {% if layers.transport %}
+    <div class="ns-layer-card" style="--layer-color:#a78bfa;">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="fw-semibold text-light"><i class="bi bi-arrow-left-right me-2"></i>Layer 4 — {{ layers.transport.type }} Header</span>
+            <span class="badge bg-dark border border-secondary">Transport</span>
+        </div>
+        <div class="ns-kv-grid">
+            {% for key, val in layers.transport.items() %}
+            {% if key not in ('type', 'flag_names') and val is not none %}
+            <div>
+                <div class="ns-kv-key">{{ key | replace('_', ' ') }}</div>
+                <div class="ns-kv-val">{{ val }}</div>
+            </div>
+            {% endif %}
+            {% endfor %}
+            {% if layers.transport.flag_names %}
+            <div>
+                <div class="ns-kv-key">Decoded Flags</div>
+                <div class="ns-kv-val">
+                    {% for flag in layers.transport.flag_names %}
+                    <span class="badge bg-info-subtle text-info border border-info-subtle me-1">{{ flag }}</span>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+
+    {% if layers.application %}
+    <div class="ns-layer-card" style="--layer-color:#34d399;">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="fw-semibold text-light"><i class="bi bi-window me-2"></i>Layer 7 — {{ layers.application.type }} Metadata</span>
+            <span class="badge bg-dark border border-secondary">Application</span>
+        </div>
+
+        {% if layers.application.type == 'DNS' %}
+        <div class="ns-kv-grid mb-3">
+            <div><div class="ns-kv-key">Transaction ID</div><div class="ns-kv-val">{{ layers.application.transaction_id }}</div></div>
+            <div><div class="ns-kv-key">Role</div><div class="ns-kv-val">{{ layers.application.role }}</div></div>
+            <div><div class="ns-kv-key">Queries</div><div class="ns-kv-val">{{ layers.application.qdcount }}</div></div>
+            <div><div class="ns-kv-key">Answers</div><div class="ns-kv-val">{{ layers.application.ancount }}</div></div>
+        </div>
+        {% if layers.application.queries %}
+        <div class="mb-2 small fw-semibold text-info">DNS Queries</div>
+        <ul class="list-group list-group-flush mb-3">
+            {% for q in layers.application.queries %}
+            <li class="list-group-item bg-transparent text-light border-secondary px-0 py-1 font-monospace small">
+                {{ q.name }} <span class="badge bg-success-subtle text-success ms-2">{{ q.type }}</span>
+            </li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+        {% if layers.application.answers %}
+        <div class="mb-2 small fw-semibold text-success">DNS Answers</div>
+        <ul class="list-group list-group-flush">
+            {% for a in layers.application.answers %}
+            <li class="list-group-item bg-transparent text-light border-secondary px-0 py-1 font-monospace small">
+                {{ a.name }} &rarr; <span class="text-info">{{ a.data }}</span> (type={{ a.type }}, TTL={{ a.ttl }})
+            </li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+
+        {% elif layers.application.type == 'HTTP' %}
+        <div class="mb-2 font-monospace text-info">{{ layers.application.start_line }}</div>
+        {% if layers.application.headers %}
+        <div class="table-responsive">
+            <table class="ns-table">
+                <thead><tr><th>Header</th><th>Value</th></tr></thead>
+                <tbody>
+                    {% for hk, hv in layers.application.headers.items() %}
+                    <tr><td class="mono text-info">{{ hk }}</td><td class="mono">{{ hv }}</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+
+        {% elif layers.application.type == 'TLS' %}
+        <div class="ns-kv-grid">
+            <div><div class="ns-kv-key">Record Version</div><div class="ns-kv-val">{{ layers.application.record_version }}</div></div>
+            <div><div class="ns-kv-key">Content Type</div><div class="ns-kv-val">{{ layers.application.content_type }}</div></div>
+            <div><div class="ns-kv-key">Record Length</div><div class="ns-kv-val">{{ layers.application.record_length }} bytes</div></div>
+            {% if layers.application.handshake_type %}
+            <div><div class="ns-kv-key">Handshake Type</div><div class="ns-kv-val">{{ layers.application.handshake_type }}</div></div>
+            {% endif %}
+            {% if layers.application.sni %}
+            <div><div class="ns-kv-key">SNI Hostname</div><div class="ns-kv-val text-warning">{{ layers.application.sni }}</div></div>
+            {% endif %}
+        </div>
+        <div class="small text-secondary mt-2">{{ layers.application.note }}</div>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+
+<!-- Payload ASCII Representation -->
+<div class="row g-3">
+    <div class="col-12 col-lg-5">
+        <div class="ns-card h-100">
+            <div class="ns-card-header">
+                <h3 class="ns-card-title"><i class="bi bi-file-text text-success"></i>Printable ASCII Payload</h3>
+                <span class="small text-secondary">{{ payload.length or 0 }} bytes</span>
+            </div>
+            {% if payload.ascii %}
+            <pre class="ns-hex-box text-success mb-0" style="white-space:pre-wrap;word-break:break-word;">{{ payload.ascii }}</pre>
+            {% if payload.truncated %}
+            <div class="small text-warning mt-2"><i class="bi bi-scissors me-1"></i>Payload preview truncated for security and performance.</div>
+            {% endif %}
+            {% else %}
+            <div class="text-secondary small py-3">No application payload carried in this packet.</div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="col-12 col-lg-7">
+        <div class="ns-card h-100">
+            <div class="ns-card-header">
+                <h3 class="ns-card-title"><i class="bi bi-braces text-info"></i>Hexadecimal &amp; ASCII Frame Dump</h3>
+                {% if details.frame_truncated %}
+                <span class="small text-warning">Truncated preview</span>
+                {% elif details.frame_redacted %}
+                <span class="small text-info">Redacted view</span>
+                {% endif %}
+            </div>
+            {% if details.frame_hex_dump %}
+            <div class="ns-hex-box">
+                {% for row in details.frame_hex_dump %}
+                <div class="ns-hex-row">
+                    <span class="ns-hex-offset">{{ row.offset }}</span>
+                    <span class="ns-hex-bytes">{{ row.hex }}</span>
+                    <span class="ns-hex-ascii">{{ row.ascii }}</span>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="text-secondary small py-3">No hex bytes stored for this packet.</div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

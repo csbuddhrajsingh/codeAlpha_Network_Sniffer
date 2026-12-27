@@ -1,0 +1,19 @@
+# Virtual environment
+venv/
+.venv/
+
+# Python caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local runtime database & exported captures
+database/*.db
+database/*.db-*
+database/exports/*.pcap
+database/exports/*.csv
+database/exports/*.json
+
+# Environment & secrets
+.env
+*.local

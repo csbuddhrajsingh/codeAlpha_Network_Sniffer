@@ -1,0 +1,185 @@
+{% extends "index.html" %}
+{% block title %}Packet Analyzer – {{ app_name }}{% endblock %}
+{% block page_title %}Packet Analyzer &amp; Filtering{% endblock %}
+
+{% block content %}
+<div class="ns-card mb-4">
+    <div class="ns-card-header flex-wrap">
+        <h3 class="ns-card-title"><i class="bi bi-funnel text-info"></i>Filter Captured Packets</h3>
+        <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="ns-chip active" data-quick-proto="">All</button>
+            <button type="button" class="ns-chip" data-quick-proto="TCP">TCP</button>
+            <button type="button" class="ns-chip" data-quick-proto="UDP">UDP</button>
+            <button type="button" class="ns-chip" data-quick-proto="ICMP">ICMP</button>
+            <button type="button" class="ns-chip" data-quick-proto="DNS">DNS</button>
+            <button type="button" class="ns-chip" data-quick-proto="HTTP">HTTP</button>
+            <button type="button" class="ns-chip" data-quick-proto="TLS">TLS</button>
+        </div>
+    </div>
+
+    <form id="filter-form" class="row g-2 align-items-end">
+        <div class="col-6 col-md-2">
+            <label class="form-label small text-secondary mb-1">Source IP</label>
+            <input id="f-src-ip" type="text" class="form-control form-control-sm" placeholder="192.168.1.15">
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label small text-secondary mb-1">Destination IP</label>
+            <input id="f-dst-ip" type="text" class="form-control form-control-sm" placeholder="8.8.8.8">
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label small text-secondary mb-1">Protocol</label>
+            <select id="f-protocol" class="form-select form-select-sm">
+                <option value="">All Protocols</option>
+                {% for p in protocols %}
+                <option value="{{ p }}">{{ p }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-3 col-md-1">
+            <label class="form-label small text-secondary mb-1">S.Port</label>
+            <input id="f-src-port" type="number" min="0" max="65535" class="form-control form-control-sm" placeholder="Any">
+        </div>
+        <div class="col-3 col-md-1">
+            <label class="form-label small text-secondary mb-1">D.Port</label>
+            <input id="f-dst-port" type="number" min="0" max="65535" class="form-control form-control-sm" placeholder="53">
+        </div>
+        <div class="col-12 col-md-2">
+            <label class="form-label small text-secondary mb-1">Search</label>
+            <input id="f-search" type="search" class="form-control form-control-sm" placeholder="Domain, flag, text...">
+        </div>
+        <div class="col-12 col-md-2 d-flex gap-2">
+            <button type="submit" class="btn btn-sm btn-info text-dark fw-semibold flex-grow-1">Apply</button>
+            <button type="button" id="btn-reset-filters" class="btn btn-sm btn-outline-secondary">Reset</button>
+        </div>
+    </form>
+</div>
+
+<div class="ns-card">
+    <div class="ns-card-header">
+        <h3 class="ns-card-title"><i class="bi bi-table text-info"></i>Packet Results <span id="results-count" class="badge bg-dark border border-secondary ms-2">0</span></h3>
+        <div class="d-flex gap-2">
+            <button type="button" id="btn-prev-page" class="btn btn-sm btn-outline-secondary" disabled>&laquo; Prev</button>
+            <button type="button" id="btn-next-page" class="btn btn-sm btn-outline-secondary" disabled>Next &raquo;</button>
+        </div>
+    </div>
+
+    <div class="ns-table-wrap">
+        <table class="ns-table">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Timestamp</th>
+                    <th>Source IP</th>
+                    <th>S.Port</th>
+                    <th>Dest IP</th>
+                    <th>D.Port</th>
+                    <th>Protocol</th>
+                    <th>Size</th>
+                    <th>TTL</th>
+                    <th>Info</th>
+                </tr>
+            </thead>
+            <tbody id="analyzer-tbody">
+                <tr><td colspan="10" class="text-center text-secondary py-4">Loading packets...</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    const form = document.getElementById("filter-form");
+    const tbody = document.getElementById("analyzer-tbody");
+    const countBadge = document.getElementById("results-count");
+    const btnPrev = document.getElementById("btn-prev-page");
+    const btnNext = document.getElementById("btn-next-page");
+    const btnReset = document.getElementById("btn-reset-filters");
+    const protoSelect = document.getElementById("f-protocol");
+
+    let offset = 0;
+    const limit = 50;
+
+    async function fetchPackets() {
+        const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+        const map = {
+            src_ip: "f-src-ip",
+            dst_ip: "f-dst-ip",
+            protocol: "f-protocol",
+            src_port: "f-src-port",
+            dst_port: "f-dst-port",
+            search: "f-search",
+        };
+        for (const [key, id] of Object.entries(map)) {
+            const val = document.getElementById(id).value.trim();
+            if (val) params.set(key, val);
+        }
+
+        try {
+            const data = await NetScope.apiFetch("/api/packets?" + params.toString());
+            const total = data.total || 0;
+            countBadge.textContent = `${total} matched`;
+            btnPrev.disabled = offset <= 0;
+            btnNext.disabled = offset + limit >= total;
+
+            if (!data.packets.length) {
+                tbody.innerHTML = `<tr><td colspan="10" class="text-center text-secondary py-4">No packets match your filters.</td></tr>`;
+                return;
+            }
+            tbody.innerHTML = data.packets.map((p) => `
+                <tr onclick="window.location='/packets/${p.id}'">
+                    <td class="mono text-secondary">#${p.id}</td>
+                    <td class="mono">${NetScope.formatTime(p.timestamp)}</td>
+                    <td class="mono">${NetScope.escapeHtml(p.src_ip)}</td>
+                    <td class="mono">${p.src_port !== null ? p.src_port : "-"}</td>
+                    <td class="mono">${NetScope.escapeHtml(p.dst_ip)}</td>
+                    <td class="mono">${p.dst_port !== null ? p.dst_port : "-"}</td>
+                    <td>${NetScope.protoBadge(p.protocol)}</td>
+                    <td class="mono">${p.length} B</td>
+                    <td class="mono">${p.ttl !== null ? p.ttl : "-"}</td>
+                    <td class="summary-cell text-secondary">${NetScope.escapeHtml(p.summary)}</td>
+                </tr>
+            `).join("");
+        } catch (err) {
+            NetScope.showToast(err.message, "danger");
+        }
+    }
+
+    form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        offset = 0;
+        fetchPackets();
+    });
+
+    btnReset.addEventListener("click", () => {
+        form.reset();
+        document.querySelectorAll("[data-quick-proto]").forEach((c) => c.classList.remove("active"));
+        document.querySelector('[data-quick-proto=""]').classList.add("active");
+        offset = 0;
+        fetchPackets();
+    });
+
+    document.querySelectorAll("[data-quick-proto]").forEach((chip) => {
+        chip.addEventListener("click", () => {
+            document.querySelectorAll("[data-quick-proto]").forEach((c) => c.classList.remove("active"));
+            chip.classList.add("active");
+            protoSelect.value = chip.getAttribute("data-quick-proto") || "";
+            offset = 0;
+            fetchPackets();
+        });
+    });
+
+    btnPrev.addEventListener("click", () => {
+        offset = Math.max(0, offset - limit);
+        fetchPackets();
+    });
+    btnNext.addEventListener("click", () => {
+        offset += limit;
+        fetchPackets();
+    });
+
+    fetchPackets();
+});
+</script>
+{% endblock %}

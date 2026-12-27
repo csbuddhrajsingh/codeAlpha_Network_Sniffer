@@ -1,0 +1,198 @@
+{% extends "index.html" %}
+{% block title %}Dashboard – {{ app_name }}{% endblock %}
+{% block page_title %}Security &amp; Traffic Dashboard{% endblock %}
+
+{% block content %}
+<div id="ns-dashboard-page">
+    <!-- Quick Action Banner -->
+    <div class="ns-card mb-4 d-flex flex-wrap align-items-center justify-content-between gap-3">
+        <div>
+            <h2 class="h5 text-light mb-1">Welcome to {{ app_name }}</h2>
+            <p class="text-secondary small mb-0">
+                Real-time protocol analyzer and learning lab. Capture authorized live traffic or load the built-in offline sample PCAP.
+            </p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <button type="button" id="btn-dashboard-sample" class="btn btn-sm btn-outline-info">
+                <i class="bi bi-file-earmark-arrow-up me-1"></i>Load Sample PCAP
+            </button>
+            <a href="{{ url_for('capture') }}" class="btn btn-sm btn-info text-dark fw-semibold">
+                <i class="bi bi-broadcast-pin me-1"></i>Open Live Capture
+            </a>
+        </div>
+    </div>
+
+    <!-- Primary KPI Cards (Metrics 1–6) -->
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-xl-2">
+            <div class="ns-stat-card" style="--stat-accent:#38bdf8;">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="ns-stat-label">Total Packets</div>
+                        <div class="ns-stat-value" id="stat-total-packets">{{ stats.total_packets }}</div>
+                    </div>
+                    <div class="ns-stat-icon"><i class="bi bi-layers"></i></div>
+                </div>
+                <div class="ns-stat-sub">Stored in SQLite</div>
+            </div>
+        </div>
+        <div class="col-6 col-xl-2">
+            <div class="ns-stat-card" style="--stat-accent:#22d3ee;">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="ns-stat-label">TCP Packets</div>
+                        <div class="ns-stat-value" id="stat-tcp-count">{{ stats.tcp_count }}</div>
+                    </div>
+                    <div class="ns-stat-icon"><i class="bi bi-arrow-left-right"></i></div>
+                </div>
+                <div class="ns-stat-sub">Includes HTTP &amp; TLS</div>
+            </div>
+        </div>
+        <div class="col-6 col-xl-2">
+            <div class="ns-stat-card" style="--stat-accent:#a78bfa;">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="ns-stat-label">UDP Packets</div>
+                        <div class="ns-stat-value" id="stat-udp-count">{{ stats.udp_count }}</div>
+                    </div>
+                    <div class="ns-stat-icon"><i class="bi bi-lightning-charge"></i></div>
+                </div>
+                <div class="ns-stat-sub">Includes DNS</div>
+            </div>
+        </div>
+        <div class="col-6 col-xl-2">
+            <div class="ns-stat-card" style="--stat-accent:#fbbf24;">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="ns-stat-label">ICMP Packets</div>
+                        <div class="ns-stat-value" id="stat-icmp-count">{{ stats.icmp_count }}</div>
+                    </div>
+                    <div class="ns-stat-icon"><i class="bi bi-activity"></i></div>
+                </div>
+                <div class="ns-stat-sub">ICMPv4 &amp; ICMPv6</div>
+            </div>
+        </div>
+        <div class="col-6 col-xl-2">
+            <div class="ns-stat-card" style="--stat-accent:#94a3b8;">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="ns-stat-label">Other Protocols</div>
+                        <div class="ns-stat-value" id="stat-other-count">{{ stats.other_count }}</div>
+                    </div>
+                    <div class="ns-stat-icon"><i class="bi bi-diagram-2"></i></div>
+                </div>
+                <div class="ns-stat-sub">ARP, L2, etc.</div>
+            </div>
+        </div>
+        <div class="col-6 col-xl-2">
+            <div class="ns-stat-card" style="--stat-accent:#34d399;">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="ns-stat-label">Data Transferred</div>
+                        <div class="ns-stat-value fs-4" id="stat-total-bytes">{{ stats.total_bytes }} B</div>
+                    </div>
+                    <div class="ns-stat-icon"><i class="bi bi-hdd-network"></i></div>
+                </div>
+                <div class="ns-stat-sub">Total frame bytes</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts Row (Metrics 9–10) -->
+    <div class="row g-3 mb-4">
+        <div class="col-12 col-lg-7">
+            <div class="ns-card h-100">
+                <div class="ns-card-header">
+                    <h3 class="ns-card-title"><i class="bi bi-graph-up text-info"></i>Real-Time Packet Activity</h3>
+                    <span class="small text-secondary">Recent traffic timeline</span>
+                </div>
+                <div class="ns-chart-wrap">
+                    <canvas id="chart-activity"></canvas>
+                </div>
+            </div>
+        </div>
+        <div class="col-12 col-lg-5">
+            <div class="ns-card h-100">
+                <div class="ns-card-header">
+                    <h3 class="ns-card-title"><i class="bi bi-pie-chart text-info"></i>Protocol Distribution</h3>
+                    <a href="{{ url_for('statistics_page') }}" class="small">Full report &rarr;</a>
+                </div>
+                <div class="ns-chart-wrap">
+                    <canvas id="chart-protocol-dist"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Top Source & Destination IPs (Metrics 7–8) -->
+    <div class="row g-3 mb-4">
+        <div class="col-12 col-lg-6">
+            <div class="ns-card h-100">
+                <div class="ns-card-header">
+                    <h3 class="ns-card-title"><i class="bi bi-box-arrow-up-right text-info"></i>Top Source IP Addresses</h3>
+                    <a href="{{ url_for('ip_analysis_page') }}" class="small">IP analysis &rarr;</a>
+                </div>
+                <div class="table-responsive">
+                    <table class="ns-table">
+                        <thead>
+                            <tr><th>Source IP</th><th class="text-end">Packets</th><th>Volume</th></tr>
+                        </thead>
+                        <tbody id="top-sources-body">
+                            <tr><td colspan="3" class="text-center text-secondary py-3">Loading...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        <div class="col-12 col-lg-6">
+            <div class="ns-card h-100">
+                <div class="ns-card-header">
+                    <h3 class="ns-card-title"><i class="bi bi-box-arrow-in-down-left text-success"></i>Top Destination IP Addresses</h3>
+                    <a href="{{ url_for('ip_analysis_page') }}" class="small">IP analysis &rarr;</a>
+                </div>
+                <div class="table-responsive">
+                    <table class="ns-table">
+                        <thead>
+                            <tr><th>Destination IP</th><th class="text-end">Packets</th><th>Volume</th></tr>
+                        </thead>
+                        <tbody id="top-dests-body">
+                            <tr><td colspan="3" class="text-center text-secondary py-3">Loading...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Packets Table -->
+    <div class="ns-card">
+        <div class="ns-card-header">
+            <h3 class="ns-card-title"><i class="bi bi-table text-info"></i>Recent Captured Packets</h3>
+            <a href="{{ url_for('analyzer') }}" class="small">Open Packet Analyzer &rarr;</a>
+        </div>
+        <div class="ns-table-wrap">
+            <table class="ns-table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Time</th>
+                        <th>Source</th>
+                        <th>Destination</th>
+                        <th>Protocol</th>
+                        <th>Info</th>
+                    </tr>
+                </thead>
+                <tbody id="recent-packets-body">
+                    <tr><td colspan="6" class="text-center text-secondary py-4">Loading recent packets...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    window.__INITIAL_STATS__ = {{ stats | tojson }};
+</script>
+{% endblock %}
